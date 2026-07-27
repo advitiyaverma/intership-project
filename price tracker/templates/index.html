@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Price Pulse — Smart Price Tracker</title>
+    <!-- Bootstrap 5 & Chart.js -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --bg-color: #0f172a;
+            --card-bg: rgba(30, 41, 59, 0.7);
+            --accent: #6366f1;
+            --accent-hover: #4f46e5;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            min-height: 100vh;
+        }
+
+        .glass-card {
+            background: var(--card-bg);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 16px;
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+        }
+
+        .btn-primary-custom {
+            background-color: var(--accent);
+            border: none;
+            color: white;
+            transition: all 0.3s ease;
+        }
+        .btn-primary-custom:hover {
+            background-color: var(--accent-hover);
+            transform: translateY(-2px);
+        }
+
+        .badge-drop {
+            background-color: rgba(34, 197, 94, 0.2);
+            color: #4ade80;
+            border: 1px solid rgba(34, 197, 94, 0.4);
+        }
+
+        .badge-target {
+            background-color: rgba(239, 68, 68, 0.2);
+            color: #f87171;
+            border: 1px solid rgba(239, 68, 68, 0.4);
+        }
+
+        .chart-container {
+            position: relative;
+            height: 180px;
+            width: 100%;
+        }
+    </style>
+</head>
+<body class="py-5">
+
+<div class="container">
+    <!-- Header -->
+    <div class="d-flex justify-content-between align-items-center mb-5">
+        <div>
+            <h1 class="fw-bold mb-1"><i class="fa-solid fa-chart-line me-2 text-indigo"></i>Price Pulse</h1>
+            <p class="text-secondary mb-0">Track price drops & historical trends in Indian Rupees (₹).</p>
+        </div>
+        <button class="btn btn-primary-custom px-4 py-2 rounded-pill fw-semibold" data-bs-toggle="modal" data-bs-target="#addModal">
+            <i class="fa-solid fa-plus me-2"></i>Track New Item
+        </button>
+    </div>
+
+    <!-- Stats Row -->
+    <div class="row g-4 mb-5">
+        <div class="col-md-4">
+            <div class="glass-card p-4 d-flex align-items-center">
+                <div class="rounded-circle bg-primary bg-opacity-25 p-3 me-3 text-primary">
+                    <i class="fa-solid fa-boxes-stacked fa-2x"></i>
+                </div>
+                <div>
+                    <span class="text-secondary small">Total Tracked</span>
+                    <h3 class="fw-bold mb-0" id="stat-total">0</h3>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="glass-card p-4 d-flex align-items-center">
+                <div class="rounded-circle bg-success bg-opacity-25 p-3 me-3 text-success">
+                    <i class="fa-solid fa-arrow-trend-down fa-2x"></i>
+                </div>
+                <div>
+                    <span class="text-secondary small">Below Target</span>
+                    <h3 class="fw-bold mb-0" id="stat-drops">0</h3>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="glass-card p-4 d-flex align-items-center">
+                <div class="rounded-circle bg-warning bg-opacity-25 p-3 me-3 text-warning">
+                    <i class="fa-solid fa-clock-rotate-left fa-2x"></i>
+                </div>
+                <div>
+                    <span class="text-secondary small">Last Sync</span>
+                    <h5 class="fw-bold mb-0 text-truncate" id="stat-sync">Just Now</h5>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Product Grid -->
+    <div class="row g-4" id="product-grid"></div>
+</div>
+
+<!-- Modal: Add Product -->
+<div class="modal fade" id="addModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content glass-card border-secondary text-light">
+            <div class="modal-header border-secondary">
+                <h5 class="modal-title fw-bold">Add Product to Track</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <form id="add-form">
+                    <div class="mb-3">
+                        <label class="form-label text-secondary">Product Page URL</label>
+                        <input type="url" id="url" class="form-control bg-dark text-light border-secondary" placeholder="https://..." required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label text-secondary">Target Price (₹)</label>
+                        <input type="number" step="0.01" id="target_price" class="form-control bg-dark text-light border-secondary" placeholder="3500" required>
+                    </div>
+                    <button type="submit" class="btn btn-primary-custom w-100 py-2 mt-2 rounded-3 fw-semibold" id="submit-btn">
+                        Start Tracking
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+    const charts = {};
+
+    async function fetchProducts() {
+        const res = await fetch('/api/products');
+        const products = await res.json();
+        renderProducts(products);
+        updateStats(products);
+    }
+
+    function updateStats(products) {
+        document.getElementById('stat-total').innerText = products.length;
+        const drops = products.filter(p => p.current_price <= p.target_price).length;
+        document.getElementById('stat-drops').innerText = drops;
+    }
+
+    function renderProducts(products) {
+        const grid = document.getElementById('product-grid');
+        grid.innerHTML = '';
+
+        if (products.length === 0) {
+            grid.innerHTML = `
+                <div class="text-center py-5 text-secondary">
+                    <i class="fa-solid fa-basket-shopping fa-3x mb-3"></i>
+                    <p>No products tracked yet. Click "Track New Item" to begin!</p>
+                </div>`;
+            return;
+        }
+
+        products.forEach(p => {
+            const isAlert = p.current_price <= p.target_price;
+            const cardHtml = `
+                <div class="col-lg-6 col-xl-4">
+                    <div class="glass-card p-4 h-100 d-flex flex-column justify-content-between">
+                        <div>
+                            <div class="d-flex justify-content-between align-items-start mb-3">
+                                <span class="badge ${isAlert ? 'badge-drop' : 'badge-target'} px-3 py-2 rounded-pill">
+                                    ${isAlert ? '<i class="fa-solid fa-tag me-1"></i> Target Reached!' : 'Monitoring'}
+                                </span>
+                                <button class="btn btn-link text-secondary p-0" onclick="deleteProduct(${p.id})">
+                                    <i class="fa-solid fa-trash-can"></i>
+                                </button>
+                            </div>
+
+                            <h5 class="fw-bold mb-2 text-truncate" title="${p.title}">${p.title}</h5>
+                            
+                            <div class="d-flex align-items-baseline gap-2 mb-3">
+                                <h3 class="fw-bold mb-0 text-light">₹${p.current_price.toLocaleString('en-IN')}</h3>
+                                <span class="text-secondary small">Target: ₹${p.target_price.toLocaleString('en-IN')}</span>
+                            </div>
+
+                            <div class="chart-container mb-3">
+                                <canvas id="chart-${p.id}"></canvas>
+                            </div>
+                        </div>
+
+                        <a href="${p.url}" target="_blank" class="btn btn-outline-light w-100 rounded-3 border-secondary btn-sm">
+                            View on Store <i class="fa-solid fa-arrow-up-right-from-square ms-1"></i>
+                        </a>
+                    </div>
+                </div>
+            `;
+            grid.innerHTML += cardHtml;
+        });
+
+        products.forEach(p => renderChart(p));
+    }
+
+    function renderChart(product) {
+        const ctx = document.getElementById(`chart-${product.id}`).getContext('2d');
+        const labels = product.history.map(h => new Date(h.timestamp).toLocaleDateString());
+        const data = product.history.map(h => h.price);
+
+        if (charts[product.id]) {
+            charts[product.id].destroy();
+        }
+
+        charts[product.id] = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: labels,
+                datasets: [{
+                    label: 'Price History',
+                    data: data,
+                    borderColor: '#6366f1',
+                    backgroundColor: 'rgba(99, 102, 241, 0.1)',
+                    fill: true,
+                    tension: 0.3,
+                    borderWidth: 2,
+                    pointRadius: 3
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { display: false } },
+                scales: {
+                    x: { display: false },
+                    y: { 
+                        grid: { color: 'rgba(255, 255, 255, 0.05)' },
+                        ticks: { 
+                            color: '#94a3b8', 
+                            font: { size: 10 },
+                            callback: function(value) { return '₹' + value; }
+                        } 
+                    }
+                }
+            }
+        });
+    }
+
+    document.getElementById('add-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const submitBtn = document.getElementById('submit-btn');
+        submitBtn.disabled = true;
+        submitBtn.innerHTML = `<i class="fa-solid fa-spinner fa-spin me-2"></i> Scraping...`;
+
+        const payload = {
+            url: document.getElementById('url').value,
+            target_price: document.getElementById('target_price').value
+        };
+
+        const res = await fetch('/api/products', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        });
+
+        if (res.ok) {
+            document.getElementById('add-form').reset();
+            bootstrap.Modal.getInstance(document.getElementById('addModal')).hide();
+            fetchProducts();
+        } else {
+            const error = await res.json();
+            alert(error.error || 'Failed to add product');
+        }
+
+        submitBtn.disabled = false;
+        submitBtn.innerText = 'Start Tracking';
+    });
+
+    async function deleteProduct(id) {
+        if (confirm('Stop tracking this product?')) {
+            await fetch(`/api/products/${id}`, { method: 'DELETE' });
+            fetchProducts();
+        }
+    }
+
+    fetchProducts();
+</script>
+</body>
+</html>
